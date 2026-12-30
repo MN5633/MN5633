@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="A six-move lantern puzzle with 100 boards. Play in your browser.">
+  <title>One Tap, A Thousand Blooms</title>
+  <style>
+    * {box-sizing:border-box}
+    body{background:#0c1021;color:#fff5d7;display:grid;grid-template-rows:auto 1fr;justify-items:center;height:100vh;height:100dvh;margin:0;font:600 15px system-ui,sans-serif}
+    header{width:min(100%,590px);display:flex;justify-content:space-between;align-items:center;padding:env(safe-area-inset-top) 14px 0}
+    a,button{display:flex;align-items:center;min-height:48px;color:inherit;font:inherit;text-decoration:none;background:none;border:0;padding:0 7px;cursor:pointer}
+    a:hover,button:hover{color:#ffd074}
+    canvas{display:block;touch-action:manipulation;width:100%;height:100%;cursor:pointer}
+    main{min-height:0;width:min(100%, (100dvh - 48px) * .66);max-width:640px;padding-bottom:env(safe-area-inset-bottom)}
+    dialog{background:#162544;color:#fff8e4;border:1px solid #345884;border-radius:18px;width:min(90%,375px);padding:26px;font-weight:450;line-height:1.5}
+    dialog::backdrop{background:#02051bbf}
+    dialog h2{margin:0;font-family:Georgia,serif;color:#ffda92}
+    dialog button{margin:auto;background:#ffda92;color:#351e21;border-radius:32px;font-weight:bold;padding:0 32px}
+    dialog button:hover{background:#ffefd5;color:#000}
+    :focus-visible{outline:3px solid #ffd074;outline-offset:-3px}
+  </style>
+</head>
+<body>
+  <header><a href="./index.html">← Arcade</a><button id="help">How to play</button></header>
+  <dialog><h2>Light the river</h2><p>Light 50 lanterns in six taps. Pick one to light every lantern of the same color linked to it. A group of five or more also ignites the largest group next to it.</p><p>Look for the gold ring if you get stuck. Each of the 100 puzzles has a winning path.</p><p>Use touch, a mouse, or the arrow keys and Enter. After a round, choose Retry or Next puzzle.</p><form method="dialog"><button>Got it</button></form></dialog>
+  <main><canvas tabindex="0" aria-label="Light 50 lanterns in six taps. Tap adjacent lanterns of one color. Five or more also light a neighboring group."></canvas></main>
+  <script>
+function paintRiver(ctx, width, height) {
+  ctx.save();
+  ctx.scale(width / 390, height / 844);
+  const waterline = 724;
+  let seed = 1271;
+
+  // A fixed night sky keeps the stars and reflections in place on resize.
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  function gradient(top, bottom, stops) {
+    const paint = ctx.createLinearGradient(0, top, 0, bottom);
+    for (const [fraction, color] of stops) paint.addColorStop(fraction, color);
+    return paint;
+  }
+
+  function glow(x, y, rx, ry, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(rx, ry);
+    const paint = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    paint.addColorStop(0, color);
+    paint.addColorStop(1, color.slice(0, color.lastIndexOf(',') + 1) + '0)');
+    ctx.fillStyle = paint;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+
+  function line(x1, y1, x2, y2, color, weight = 1) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineWidth = weight;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+
+  function dot(x, y, radius, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  ctx.fillStyle = gradient(0, waterline, [
+    [0, '#060e28'], [0.34, '#101e45'], [0.64, '#1b3263'],
+    [0.82, '#3d4179'], [0.92, '#785487'], [1, '#e18c81']
+  ]);
+  ctx.fillRect(0, 0, 390, waterline + 1);
+  glow(74, 315, 240, 360, 'rgba(21,112,158,.14)');
+  glow(350, 508, 180, 310, 'rgba(121,73,190,.17)');
+  glow(200, 703, 221, 99, 'rgba(255,167,106,.56)');
+
+  ctx.save();
+  ctx.translate(214, 289);
+  ctx.rotate(0.51);
+  for (let i = 0; i < 44; i++) {
+    const x = (random() + random() - 1) * 63;
+    const y = random() * 745 - 390;
+    glow(x, y, 20 + random() * 59, 68, 'rgba(129,166,236,.026)');
+  }
+  for (let i = 0; i < 650; i++) {
+    const x = (random() + random() + random() - 1.5) * 87;
+    const y = random() * 776 - 393;
+    dot(x, y, 0.13 + random() * 0.44, 'rgba(184,209,255,.29)');
+  }
+  ctx.restore();
+
+  for (let i = 0; i < 285; i++) {
+    const x = random() * 390;
+    const y = random() * 636;
+    const size = random() ** 4;
+    ctx.globalAlpha = 0.2 + random() * 0.53;
+    const color = i % 6 === 0 ? '#ffdfba' : '#c4eaff';
+    dot(x, y, 0.28 + size * 0.65, color);
+    if (size > 0.92) {
+      glow(x, y, 5, 5, 'rgba(152,212,255,.32)');
+      line(x, y - 2.7, x, y + 2.7, color, 0.36);
+      line(x - 1.9, y, x + 1.9, y, color, 0.36);
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const [x, y, span] of [[33, 428, 84], [357, 485, 70], [46, 568, 127], [317, 606, 105], [176, 641, 138]]) {
+    for (let i = 0; i < 11; i++) {
+      const distance = (random() - 0.5) * span;
+      glow(x + distance, y + distance * 0.08 + random() * 11, span * 0.63,
+        1 + random() * 5, 'rgba(238,180,217,.05)');
+    }
+  }
+
+  function ridge(points, color, roughness) {
+    ctx.beginPath();
+    ctx.moveTo(0, waterline + 1);
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      for (let x = x0; x < x1; x += 1.6) {
+        const ratio = (x - x0) / (x1 - x0);
+        const noise = Math.sin(x * 0.29) + Math.sin(x * 0.75) * 0.4 + random();
+        ctx.lineTo(x, y0 + (y1 - y0) * ratio + noise * roughness);
+      }
+    }
+    ctx.lineTo(390, points[points.length - 1][1]);
+    ctx.lineTo(390, waterline + 1);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  ridge([[0, 641], [37, 661], [82, 647], [118, 672], [140, 669], [179, 692],
+    [232, 677], [249, 679], [294, 650], [329, 658], [374, 634], [390, 643]],
+    gradient(635, 719, [[0, '#4e4779'], [1, '#aa718e']]), 1.4);
+  glow(163, 685, 174, 8, 'rgba(255,173,151,.4)');
+  ridge([[0, 650], [43, 662], [68, 657], [125, 693], [166, 700],
+    [196, 693], [217, 702], [267, 686], [309, 689], [390, 648]],
+    gradient(648, 719, [[0, '#202c56'], [1, '#665179']]), 1.1);
+  glow(268, 700, 102, 9, 'rgba(255,174,134,.3)');
+  ridge([[0, 668], [67, 690], [95, 685], [133, 701], [190, 713],
+    [250, 704], [289, 696], [350, 685], [390, 662]], '#25294d', 1.35);
+
+  // Distant riverside windows sit behind the arched stone bridge.
+  for (let x = 0; x < 390; x += 4 + random() * 7) {
+    const y = 709 + random() * 7;
+    const w = 4 + random() * 7;
+    ctx.fillStyle = '#1a203f';
+    ctx.fillRect(x, y, w, waterline - y);
+    line(x - 1, y, x + w / 2, y - 3, '#171e39', 1.3);
+    line(x + w / 2, y - 3, x + w + 1, y, '#171e39', 1.3);
+    if (random() > 0.25) {
+      glow(x + 2, y + 3, 6, 4, 'rgba(255,129,57,.46)');
+      line(x + 1, y + 3, x + 3, y + 3, '#ffbd70', 1.5);
+    }
+  }
+
+  ctx.fillStyle = gradient(waterline, 844, [
+    [0, '#70537a'], [0.18, '#3a3c6a'], [0.52, '#182c53'], [1, '#06152d']
+  ]);
+  ctx.fillRect(0, waterline, 390, 844 - waterline);
+  glow(195, 732, 86, 91, 'rgba(244,124,84,.31)');
+  for (let i = 0; i < 510; i++) {
+    const depth = random();
+    const x = random() * 390;
+    const y = waterline + depth * 120;
+    const color = random() > 0.5 ? 'rgba(142,160,220,.22)' : 'rgba(2,17,45,.35)';
+    line(x, y, x + 1 + random() * (5 + depth * 22), y, color, 0.5 + depth * 0.7);
+  }
+
+  function reflection(x, y, length, spread) {
+    glow(x, y + 4, spread * 1.4, length * 0.8, 'rgba(255,137,58,.23)');
+    for (let i = 0; i < length; i += 1 + random() * 1.6) {
+      const depth = i / length;
+      const drift = (random() - 0.5) * spread * (0.6 + depth);
+      const half = 0.4 + random() * spread * 0.4;
+      ctx.globalAlpha = (1 - depth) * (0.3 + random() * 0.65);
+      line(x + drift - half, y + i, x + drift + half, y + i, '#ffc072', 0.5 + random());
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  for (const x of [88, 113, 147, 171, 193, 209, 230, 253, 284, 311]) {
+    reflection(x, waterline, 23 + random() * 41, 5 + random() * 8);
+  }
+
+  function lantern(x, y, size) {
+    glow(x, y, size * 5, size * 5, 'rgba(255,99,32,.33)');
+    dot(x, y, size, '#f77a32');
+    dot(x, y, size * 0.6, '#ffda85');
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(79, 713);
+  ctx.quadraticCurveTo(189, 683, 301, 713);
+  ctx.lineTo(301, 728);
+  for (const [x, w, top] of [[301, 58, 699], [243, 106, 686], [137, 58, 699]]) {
+    ctx.quadraticCurveTo(x - w / 2, top, x - w, 728);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#121c3a';
+  ctx.fill();
+  let lastY = 713;
+  for (let x = 79; x <= 301; x += 6) {
+    const y = 698 + 15 * ((x - 190) / 111) ** 2;
+    line(x, y + 2, x, y - 4, '#1a203c', 1.5);
+    if (x > 79) line(x - 6, lastY - 3, x, y - 3, '#e89974', 0.75);
+    if ((x - 79) % 30 === 0) lantern(x, y - 5, 1.4);
+    lastY = y;
+  }
+
+  function roof(x, y, half, rise) {
+    ctx.beginPath();
+    ctx.moveTo(x - half, y - 4);
+    ctx.quadraticCurveTo(x - half * 0.52, y + 1, x, y - rise);
+    ctx.quadraticCurveTo(x + half * 0.52, y + 1, x + half, y - 4);
+    ctx.lineTo(x + half * 0.77, y + 1);
+    ctx.lineTo(x - half * 0.77, y + 1);
+    ctx.closePath();
+    ctx.fillStyle = '#09152f';
+    ctx.fill();
+    ctx.strokeStyle = '#101632';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    line(x - half * 0.74, y + 1, x + half * 0.74, y + 1, '#9e5847', 0.8);
+    for (const side of [-1, 1]) {
+      const tip = x + side * half;
+      line(tip, y - 4, tip + side * 1.5, y - 7, '#09152f', 1);
+      line(x + side * 0.18 * half, y - rise + 4, x + side * 0.4 * half, y - 2, '#29304a', 0.7);
+    }
+  }
+
+  function pavilion(x, base, half, stories, storyHeight) {
+    ctx.fillStyle = '#0b162d';
+    ctx.fillRect(x - half * 0.59, base - storyHeight * stories, half * 1.18, storyHeight * stories);
+    for (let level = 0; level < stories; level++) {
+      const span = half * (1 - level * 0.09);
+      const y = base - storyHeight * (level + 1);
+      const top = level === stories - 1;
+      for (let k = -3; k <= 3; k++) {
+        const windowX = x + k * span * 0.14;
+        const lit = random() > 0.24;
+        line(windowX, y + 3, windowX, y + storyHeight * 0.63,
+          lit ? '#d67a44' : '#542f36', span * 0.09);
+        if (lit) glow(windowX, y + 6, 4, 6, 'rgba(255,172,68,.35)');
+      }
+      roof(x, y, span, top ? half * 0.56 : storyHeight * 0.32);
+      for (const side of [-1, 1]) {
+        const tip = x + side * span * 0.79;
+        line(tip, y, tip, y + 5, '#1c1931');
+        lantern(tip, y + 6, half * 0.066);
+      }
+      if (top && stories > 1) {
+        const peak = y - half * 0.56;
+        line(x, peak + 3, x, peak - 10, '#09152f', 1.4);
+        dot(x, peak - 5, 1.4, '#13172b');
+      }
+    }
+  }
+
+  pavilion(65, 741, 21, 2, 15);
+  pavilion(24, 744, 36, 3, 19);
+  pavilion(104, 736, 26, 1, 15);
+  pavilion(345, 737, 23, 4, 17);
+  pavilion(296, 741, 28, 1, 18);
+  pavilion(384, 751, 40, 2, 19);
+  for (const [x, y, span] of [[0, 738, 133], [266, 737, 126], [0, 749, 70], [335, 750, 56]]) {
+    ctx.fillStyle = '#08142c';
+    ctx.fillRect(x, y - 4, span, 10);
+    line(x, y - 4, x + span, y - 4, '#693e46', 1.1);
+    for (let i = x + 6; i < x + span; i += 14) {
+      lantern(i, y - 5, 1.3);
+      reflection(i, y + 6, 14 + random() * 59, 5 + random() * 8);
+    }
+  }
+
+  // A single skiff casts a short amber reflection across the foreground.
+  ctx.beginPath();
+  ctx.moveTo(179, 778);
+  ctx.quadraticCurveTo(204, 785, 236, 776);
+  ctx.lineTo(228, 784);
+  ctx.lineTo(187, 785);
+  ctx.closePath();
+  ctx.fillStyle = '#050e21';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(194, 781);
+  ctx.bezierCurveTo(194, 765, 218, 765, 218, 781);
+  ctx.fill();
+  line(222, 780, 222, 762, '#090e24', 1.3);
+  line(222, 762, 229, 762, '#090e24', 1.3);
+  line(227, 762, 227, 766, '#090e24', 0.9);
+  lantern(227, 769, 2.8);
+  reflection(227, 785, 32, 9);
+  line(214, 786, 242, 784, 'rgba(255,192,110,.51)', 0.7);
+  ctx.restore();
+}
+
+</script>
+  <script>
+'use strict';
+
+// Each puzzle has a reproducible sequence of incoming lanterns.
+function createFestival(initialSeed) {
+  const columns = 5;
+  const rows = 6;
+  const count = columns * rows;
+  const limit = 6;
+  const goal = 50;
+  const rowOf = index => Math.floor(index / columns);
+  const colOf = index => index % columns;
+  const neighbors = Array.from({length: count}, (_, i) => {
+    const result = [];
+    if (colOf(i) > 0) result.push(i - 1);
+    if (colOf(i) + 1 < columns) result.push(i + 1);
+    if (i >= columns) result.push(i - columns);
+    if (i + columns < count) result.push(i + columns);
+    return result;
+  });
+  let seed, randomState, board, moves, score, peak, blasts;
+  let level = 1;
+
+  function randomColor() {
+    randomState = (Math.imul(1664525, randomState) + 1013904223) >>> 0;
+    return Math.floor(3 * randomState / 4294967296);
+  }
+
+  function reset(number) {
+    seed = number;
+    randomState = seed;
+    moves = limit;
+    score = 0;
+    peak = 0;
+    blasts = [];
+    if (seed === 1) {
+      board = ['22110', '20012', '10022', '21002', '21121', '12010'].join('').split('').map(Number);
+    } else {
+      board = Array.from({length: count}, randomColor);
+      // Give each opening at least one opportunity to set off a relay.
+      const start = (seed % 4) * columns + (seed % 3);
+      for (const offset of [1, columns, columns + 1, columns + 2]) {
+        board[start + offset] = board[start];
+      }
+    }
+  }
+
+  function groupAt(start) {
+    const queue = [start];
+    const seen = new Set(queue);
+    for (const index of queue) {
+      for (const neighbor of neighbors[index]) {
+        if (board[neighbor] === board[start] && !seen.has(neighbor)) {
+          seen.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+    return queue;
+  }
+
+  function plan(start) {
+    const primary = groupAt(start);
+    let extra = [];
+    if (primary.length >= 5) {
+      const checked = new Set(primary);
+      for (const index of primary) {
+        for (const n of neighbors[index]) {
+          if (checked.has(n)) continue;
+          const group = groupAt(n);
+          for (const cell of group) checked.add(cell);
+          if (group.length > extra.length ||
+              (group.length === extra.length && Math.min(...group) < Math.min(...extra))) {
+            extra = group;
+          }
+        }
+      }
+    }
+    return {primary, extra, points: primary.length + extra.length};
+  }
+
+  function bestMove() {
+    let best = -1;
+    let index = 0;
+    const visited = new Set();
+    for (let i = 0; i < count; i++) {
+      if (visited.has(i)) continue;
+      const choice = plan(i);
+      for (const cell of choice.primary) visited.add(cell);
+      if (choice.points > best) {
+        best = choice.points;
+        index = choice.primary[Math.floor(choice.primary.length / 2)];
+      }
+    }
+    return index;
+  }
+
+  function ignite(index) {
+    if (!moves || !Number.isInteger(index) || index < 0 || index >= count) return null;
+    const choice = plan(index);
+    const removed = new Set([...choice.primary, ...choice.extra]);
+    const previous = board;
+    const falling = new Array(count);
+    board = new Array(count);
+    for (let col = 0; col < columns; col++) {
+      let target = rows - 1;
+      for (let row = rows - 1; row >= 0; row--) {
+        const from = row * columns + col;
+        if (removed.has(from)) continue;
+        const to = target * columns + col;
+        board[to] = previous[from];
+        falling[to] = target - row;
+        target--;
+      }
+      const distance = target + 1;
+      for (; target >= 0; target--) {
+        const to = target * columns + col;
+        board[to] = randomColor();
+        falling[to] = distance;
+      }
+    }
+    moves--;
+    score += choice.points;
+    peak = Math.max(peak, choice.points);
+    blasts.push({color: previous[index], points: choice.points});
+    return {...choice, index, previous, falling};
+  }
+
+  // Only advance to an opening for which we have a complete winning route.
+  function next() {
+    if (level === 100) {
+      level = 1;
+      reset(initialSeed);
+      return;
+    }
+    for (let candidate = seed + 1; candidate <= seed + 100; candidate++) {
+      const trial = createFestival(candidate);
+      while (trial.moves) trial.ignite(trial.bestMove());
+      if (trial.score < goal) continue;
+      level++;
+      reset(candidate);
+      return;
+    }
+    throw Error('No solvable board found');
+  }
+
+  reset(initialSeed);
+  return {
+    columns, rows, rowOf, colOf, limit, goal, ignite, bestMove, plan,
+    get board() { return board; },
+    get moves() { return moves; },
+    get score() { return score; },
+    get seed() { return seed; },
+    get level() { return level; },
+    get peak() { return peak; },
+    get blasts() { return blasts; },
+    replay() { reset(seed); },
+    next
+  };
+}
+
+</script>
+  <script>
+'use strict';
+
+const festivalColors = [
+  {glow:'#ff566f', edge:'#971f46', body:'#ff4155', light:'#ffab79', mark:'#fff5cd'},
+  {glow:'#ffbd52', edge:'#b34e1d', body:'#ff992b', light:'#ffec7a', mark:'#fffad9'},
+  {glow:'#48e8ff', edge:'#137995', body:'#15afc5', light:'#81ffea', mark:'#e2fff4'}
+];
+
+function circle(ctx, x, y, radius, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function segment(ctx, x, y, endX, endY, color, weight) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = weight;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+}
+
+function starShape(ctx, x, y, radius, tips, inner, fill) {
+  ctx.beginPath();
+  for (let i = 0; i < tips * 2; i++) {
+    const angle = i * Math.PI / tips - Math.PI / 2;
+    const r = i % 2 ? radius * inner : radius;
+    ctx.lineTo(x + r * Math.cos(angle), y + r * Math.sin(angle));
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function offscreen(width, height, ratio) {
+  const layer = document.createElement('canvas');
+  layer.width = Math.round(width * ratio);
+  layer.height = Math.round(height * ratio);
+  const ctx = layer.getContext('2d');
+  ctx.scale(ratio, ratio);
+  return {layer,ctx};
+}
+
+// Paint silk, bamboo ribs and the cut-paper emblem once per color.
+function lanternSprite(type) {
+  const {ctx, layer} = offscreen(160, 160, 2);
+  const palette = festivalColors[type];
+  ctx.translate(80, 77);
+  const glow = ctx.createRadialGradient(0, 0, 20, 0, 0, 77);
+  glow.addColorStop(0, palette.glow + '99');
+  glow.addColorStop(0.55, palette.glow + '32');
+  glow.addColorStop(1, palette.glow + '00');
+  circle(ctx, 0, 0, 77, glow);
+  const rx = [38,32,35][type];
+  const ry = [30,34,33][type];
+  ctx.lineCap = 'round';
+  for (let i = -2; i <= 2; i++) {
+    segment(ctx, i, ry + 1, i * 2, ry + 14 - Math.abs(i), palette.light, 1.5);
+  }
+  circle(ctx, 0, ry + 5, 3.2, '#fff5bd');
+  const silk = ctx.createRadialGradient(-4, -6, 1, 0, 0, rx + 2);
+  silk.addColorStop(0, palette.light);
+  silk.addColorStop(.56, palette.body);
+  silk.addColorStop(1, palette.edge);
+  ctx.beginPath();
+  if (type === 2) {
+    ctx.moveTo(-14, -ry);
+    for (const point of [[14,-ry],[rx,-12],[rx,12],[14,ry],[-14,ry],[-rx,12],[-rx,-12]]) {
+      ctx.lineTo(...point);
+    }
+    ctx.closePath();
+  } else {
+    ctx.save();
+    ctx.scale(rx, ry);
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.restore();
+  }
+  ctx.fillStyle = silk;
+  ctx.fill();
+  ctx.strokeStyle = palette.light;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  for (const side of [-1,1]) {
+    for (const rib of [.40,.78]) {
+      const bend = side * rib * rx * 1.22;
+      ctx.beginPath();
+      ctx.moveTo(side * rib * 10, -ry);
+      ctx.bezierCurveTo(bend,-ry * .74,bend,ry * .74,side * rib * 10,ry);
+      ctx.strokeStyle = palette.edge + '70';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+    }
+  }
+  for (const side of [-1,1]) {
+    const y = side * (ry - 1);
+    segment(ctx, -11, y, 11, y, '#743a37', 7);
+    segment(ctx, -11, y - 1, 11, y - 1, '#ffce72', 4);
+    segment(ctx, -8, y - 2, 6, y - 2, '#fff9bd', 1.5);
+  }
+  circle(ctx, 0, 0, 15, palette.edge + '58');
+  if (type === 0) {
+    for (let i = 0; i < 5; i++) {
+      const angle = i * Math.PI * .4 - Math.PI / 2;
+      circle(ctx, Math.cos(angle) * 7, Math.sin(angle) * 7, 5.5, palette.mark);
+    }
+    circle(ctx, 0, 0, 3.5, palette.body);
+  } else if (type === 1) {
+    starShape(ctx, 0, 0, 14.7, 5, .51, palette.mark);
+  } else {
+    starShape(ctx, 0, 0, 14, 4, .43, palette.mark);
+    circle(ctx, 0, 0, 2.6, palette.body);
+  }
+  return layer;
+}
+
+function createFireworks() {
+  const bursts = [];
+  function launch(x, y, color, radius, delay = 0, rays = 42, age = 0) {
+    const particles = [];
+    for (let i = 0; i < rays; i++) {
+      const angle = Math.PI * 2 * (i + Math.random() * .38) / rays;
+      const speed = radius * (.59 + Math.random() * .48);
+      particles.push({
+        dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed,
+        light: Math.random() > .55, length: .03 + Math.random() * .14
+      });
+    }
+    bursts.push({x, y, palette: festivalColors[color], radius, age:age - delay, particles});
+  }
+  function render(ctx, dt) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const burst = bursts[i];
+      burst.age += dt;
+      const t = burst.age;
+      if (t < 0) continue;
+      if (t > 1.46) {
+        bursts.splice(i,1);
+        continue;
+      }
+      const power = 1 - Math.exp(-3.7 * t);
+      const pull = t * t * burst.radius * .24;
+      const alpha = Math.max(0, 1 - t / 1.46);
+      ctx.globalAlpha = alpha * alpha;
+      circle(ctx, burst.x, burst.y, Math.max(.1, (1 - power) * 8), burst.palette.mark);
+      for (const ray of burst.particles) {
+        const x = burst.x + ray.dx * power;
+        const y = burst.y + ray.dy * power + pull;
+        const tail = ray.length * alpha;
+        const c = ray.light ? burst.palette.light : burst.palette.glow;
+        segment(ctx,x,y,x - ray.dx * tail,y - ray.dy * tail - pull * .12,c,1.6);
+        circle(ctx,x,y,1.15,burst.palette.mark);
+      }
+    }
+    ctx.restore();
+  }
+  return {launch, render, clear() { bursts.length = 0; }};
+}
+
+</script>
+  <script>
+'use strict';
+
+// Only the standalone browser edition uses device storage.
+function createScoreStore(maxScore, onUpdate) {
+  const key = 'river-fireworks.best.1';
+  try {
+    const value = Number(localStorage.getItem(key));
+    if (Number.isInteger(value) && value > 0 && value <= maxScore) onUpdate(value);
+  } catch { /* Private previews retain a session score. */ }
+  return {
+    record(score) {
+      try { localStorage.setItem(key, String(score)); }
+      catch { /* Session-only play still works without storage. */ }
+    }
+  };
+}
+
+</script>
+  <script>
+'use strict';
+
+function centeredStage(width, height, safe, obstacles) {
+  const center = width / 2;
+  let half = Math.min(center - safe.left, safe.right - center);
+  let top = safe.top;
+  let bottom = safe.bottom;
+  for (const area of obstacles) {
+    if (area.top >= bottom || area.bottom <= top) continue;
+    if (area.left > center) half = Math.min(half, area.left - center - 4);
+    else if (area.right < center) half = Math.min(half, center - area.right - 4);
+    else if (area.top - top > bottom - area.bottom) bottom = area.top - 4;
+    else top = area.bottom + 4;
+  }
+  half = Math.max(1, Math.min(half, (bottom - top) * .36));
+  return {left:center - half, right:center + half, top, bottom};
+}
+
+const fireworkApp = (() => {
+  const canvas = document.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const game = createFestival(1);
+  const effects = createFireworks();
+  const sprites = festivalColors.map((_, index) => lanternSprite(index));
+  let cursor = -1;
+  const help = document.querySelector("dialog");
+  document.querySelector("#help").onclick = () => help.showModal();
+  let width, height, stage, sky, cell, gridX, gridY, center, top, unit, ratio;
+  let clock = 0, phaseTime = 0, idleTime = 0, lastTime = 0;
+  let phase = 'play', best = 0, turn, suggested, pointer;
+  let replay, next, animation, paused = false;
+  let nextBurst = 0;
+
+  const scores = createScoreStore(game.limit * game.board.length, value => {
+    best = Math.max(best, value);
+  });
+
+  function position(index) {
+    return {
+      x: gridX + (game.colOf(index) + .5) * cell,
+      y: gridY + (game.rowOf(index) + .5) * cell
+    };
+  }
+
+  function layout() {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    ratio = Math.min(window.devicePixelRatio || 1, 2, 2048 / Math.max(width, height));
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const background = offscreen(width, height, ratio);
+    paintRiver(background.ctx, width, height);
+    sky = background.layer;
+    const webBounds = {left:width * .06, right:width * .94, top:height * .06, bottom:height * .795};
+    stage = centeredStage(width,height,webBounds,[]);
+    const availableHeight = stage.bottom - stage.top;
+    cell = Math.min((stage.right - stage.left) / game.columns, availableHeight / 10.1);
+    unit = cell / 58;
+    center = width / 2;
+    top = stage.top + (availableHeight - cell * 10.1) / 2;
+    gridX = center - cell * game.columns / 2;
+    gridY = top + 2.72 * cell;
+    const y = top + 8.46 * cell;
+    replay = {x:center - cell * 1.23, y};
+    next = {x:center + cell * 1.23, y};
+    pointer = null;
+    effects.clear();
+    effects.launch(center - 2.08 * cell,top + .68 * cell,0,cell * 1.25,0,54,.36);
+    effects.launch(center + 2.06 * cell,top + .38 * cell,1,cell * 1.08,0,42,.43);
+    draw(0);
+  }
+
+  function text(content, x, y, size, color, weight = 500, family = 'sans-serif') {
+    ctx.fillStyle = color;
+    ctx.font = weight + ' ' + size * unit + 'px ' + family;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(content,x,y);
+  }
+
+  function title() {
+    const y = top + .55 * cell;
+
+      text('O N E   T A P',center,y - 17 * unit,11,'#fff0cc',700);
+      text('A Thousand Blooms',center,y + 9 * unit,24,'#974132',700,'Georgia, serif');
+      text('A Thousand Blooms',center,y + 7 * unit,24,'#ffe4a1',700,'Georgia, serif');
+  }
+
+  function scoreLine() {
+    const y = top + 1.72 * cell;
+    const items = [['Taps left',game.moves],['Lit',game.score + ' / ' + game.goal],['Best',best]];
+    items.forEach(([name,value],index) => {
+      const x = center + (index - 1) * cell * 1.65;
+      text(name,x,y - 10 * unit,13,'#c0d2ee');
+      text(value,x,y + 12 * unit,19,index === 1 ? '#ffe191' : '#fffbeb',700);
+    });
+    for (const side of [-1,1]) {
+      const x = center + side * cell * .84;
+      segment(ctx,x,y - 13 * unit,x,y + 14 * unit,'#e1d7b45c',unit);
+    }
+  }
+
+  function board() {
+    const bursting = phase === 'burst';
+    const refill = bursting && phaseTime >= .43;
+    const colors = bursting && !refill ? turn.previous : game.board;
+    const hint = cursor < 0 && !bursting && (game.level === 1 && game.moves === game.limit || idleTime > 7);
+    const marked = hint ? game.plan(suggested).primary : [];
+    if (!bursting) {
+      for (let i = 0; i < colors.length; i++) {
+        const p = position(i);
+        for (const n of [i + 1, i + game.columns]) {
+          if (n === i + 1 && game.colOf(n) === 0) continue;
+          if (colors[i] !== colors[n]) continue;
+          const q = position(n);
+          const tint = festivalColors[colors[i]];
+          segment(ctx,p.x,p.y,q.x,q.y,tint.glow + '62',6 * unit);
+          segment(ctx,p.x,p.y,q.x,q.y,tint.light,1.8 * unit);
+        }
+      }
+    }
+    for (let i = 0; i < colors.length; i++) {
+      const p = position(i);
+      let size = cell * 1.52;
+      if (bursting && !refill) {
+        const time = turn.ignition.get(i);
+        if (time !== undefined && phaseTime >= time) {
+          size *= Math.max(0,1 - (phaseTime - time) / .12);
+        }
+      } else if (refill) {
+        const progress = Math.min(1,(phaseTime - .43) / .37);
+        p.y -= turn.falling[i] * cell * Math.pow(1 - progress, 3);
+      } else if (marked.includes(i)) {
+        size *= 1.045 + .048 * Math.sin(clock * 4.5);
+      }
+      if (size <= 0) continue;
+      const sprite = sprites[colors[i]];
+      const left = p.x - size / 2, upper = p.y - size / 2;
+      // Crop falling lights to the board without relying on Canvas clip().
+      const offset = Math.max(0, gridY - .18 * cell - upper);
+      if (offset >= size) continue;
+      if (!offset) ctx.drawImage(sprite,left,upper,size,size);
+      else {
+        const sy = offset * sprite.height / size;
+        ctx.drawImage(sprite,0,sy,sprite.width,sprite.height - sy,left,upper + offset,size,size - offset);
+      }
+    }
+    if (!bursting && (cursor >= 0 || hint)) {
+      const p = position(cursor >= 0 ? cursor : suggested);
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,cell * (.45 + .036 * Math.sin(4.5 * clock)),0,2 * Math.PI);
+      ctx.strokeStyle = '#ffefaf';
+      ctx.lineWidth = 1.8 * unit;
+      ctx.stroke();
+    }
+    const y = gridY + 6.55 * cell;
+    if (bursting) {
+      const feedback = (turn.extra.length ? 'Chain' : 'Lit') + '  +' + turn.points;
+      text(feedback,center,y,20,'#ffe69d',700);
+    } else {
+      text('Tap a group of the same color',center,y - .10 * cell,15,'#ffefd2',600);
+      text('5+ lights a nearby group too' + (game.level > 1 ? '   ·   No. ' + game.level : ''),
+        center,y + .32 * cell,13,'#d4e0f9',600);
+    }
+  }
+
+  function button(at, caption, filled) {
+    const w = 2.19 * cell;
+    const h = .96 * cell;
+    ctx.fillStyle = filled ? '#ffda8e' : '#172444';
+    ctx.beginPath();
+    const reach = (w - h) / 2;
+    ctx.arc(at.x + reach,at.y,h / 2,-Math.PI / 2,Math.PI / 2);
+    ctx.arc(at.x - reach,at.y,h / 2,Math.PI / 2,Math.PI * 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#f8ce88';
+    ctx.lineWidth = 1.4 * unit;
+    ctx.stroke();
+    text(caption,at.x,at.y,17,filled ? '#532824' : '#ffe6b7',700);
+  }
+
+  function result() {
+    const passed = game.score >= game.goal;
+    const award = (game.score >= 75 ? 'A sky full of light' : passed ? 'Night aglow' : 'Almost there');
+    text(award,center,top + 2.08 * cell,26,'#fff1cb',700);
+    text(String(game.score),center,top + 3.55 * cell,80,'#ffdb8b',800,'Georgia, serif');
+    const outcome = (passed ? 'lanterns lit  ·  Goal reached' : 'lanterns lit  ·  ' + (game.goal - game.score) + ' to go');
+    text(outcome,center,top + 4.58 * cell,16,'#fff6e3',600);
+    game.blasts.forEach((blast, i) => {
+      const x = center + (i - 2.5) * cell * .78;
+      const y = top + 5.83 * cell;
+      const size = cell * 1.1;
+      ctx.drawImage(sprites[blast.color],x - size / 2,y - size / 2,size,size);
+      text('+' + blast.points,x,y + .61 * cell,13,'#fff1cb',600);
+    });
+    const records = 'Top tap  ' + game.peak + '    ·    Best score  ' + best;
+    text(records,center,top + 7.23 * cell,15,'#ffe6b7');
+    button(replay,'Retry',cursor === 0);
+    button(next,'Next puzzle',cursor !== 0);
+  }
+
+  function draw(dt) {
+    ctx.drawImage(sky,0,0,width,height);
+    if (clock >= nextBurst) {
+      const side = Math.random() < .5 ? 1 : -1;
+      const x = center + side * (1.75 + Math.random() * 1.23) * cell;
+      const y = top + cell * (.13 + Math.random() * (phase === 'result' ? 5 : 1));
+      effects.launch(x,y,Math.floor(Math.random() * 3),cell * (phase === 'result' ? 1.84 : 1.03));
+      nextBurst = clock + (phase === 'result' ? .48 : 1.5);
+    }
+    title();
+    if (phase !== 'result') {
+      scoreLine();
+      board();
+    }
+    effects.render(ctx,dt);
+    if (phase === 'result') result();
+  }
+
+  function celebrate() {
+    phase = 'result';
+    phaseTime = 0;
+    if (game.score > best) {
+      best = game.score;
+      scores.record(best);
+    }
+    game.blasts.forEach((blast,i) => {
+      const side = i % 2 ? 1 : -1;
+      effects.launch(center + side * cell * 1.98,top + cell * (1 + i * .8),
+        blast.color,cell * (1 + blast.points / 15),i * .16,54);
+    });
+  }
+
+  function beginTurn(index) {
+    turn = game.ignite(index);
+    if (!turn) return;
+    phase = 'burst';
+    phaseTime = 0;
+    turn.ignition = new Map();
+    for (const [group,delay] of [[turn.primary,0],[turn.extra,.17]]) {
+      group.forEach((cellIndex,i) => {
+        const p = position(cellIndex);
+        const time = delay + .12 * i / group.length;
+        turn.ignition.set(cellIndex,time);
+        effects.launch(p.x,p.y,turn.previous[cellIndex],cell * (i ? .85 : 1.58),time,i ? 15 : 44);
+      });
+    }
+  }
+
+  function tap(x,y) {
+    if (paused || phase === 'burst') return;
+    if (phase === 'result') {
+      const hit = button => Math.abs(x - button.x) <= cell * 1.095 && Math.abs(y - button.y) <= cell * .48;
+      if (hit(next)) game.next();
+      else if (hit(replay)) game.replay();
+      else return;
+      effects.clear();
+      phase = 'play';
+      phaseTime = idleTime = 0;
+      suggested = game.bestMove();
+    } else {
+      const col = Math.floor((x - gridX) / cell);
+      const row = Math.floor((y - gridY) / cell);
+      if (col < 0 || col >= game.columns || row < 0 || row >= game.rows) return;
+      beginTurn(row * game.columns + col);
+    }
+    draw(0);
+  }
+
+  function frame(dt) {
+    clock += dt;
+    phaseTime += dt;
+    idleTime += dt;
+    if (phase === 'burst' && phaseTime >= .88) {
+      if (game.moves === 0) celebrate();
+      else {
+        phase = 'play';
+        idleTime = 0;
+        suggested = game.bestMove();
+      }
+    }
+    draw(dt);
+  }
+
+  function tick(now) {
+    if (paused) return;
+    frame(Math.min(.075,Math.max(0,(now - lastTime) / 1000)));
+    lastTime = now;
+    animation = requestAnimationFrame(tick);
+  }
+
+  function resume(active) {
+    paused = !active;
+    pointer = null;
+    cancelAnimationFrame(animation);
+    lastTime = performance.now();
+    if (active) animation = requestAnimationFrame(tick);
+  }
+
+  function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {x:(event.clientX - rect.left) * width / rect.width, y:(event.clientY - rect.top) * height / rect.height};
+  }
+  canvas.addEventListener('pointerdown',event => {
+    if (event.isPrimary === false || event.button > 0 || phase === 'burst') return;
+    pointer = {...point(event),id:event.pointerId,time:performance.now()};
+  });
+  canvas.addEventListener('pointercancel',() => { pointer = null; });
+  canvas.addEventListener('pointerup',event => {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    const start = pointer;
+    pointer = null;
+    const end = point(event);
+    const distance = Math.hypot(end.x - start.x,end.y - start.y);
+    if (distance < 14 && performance.now() - start.time < 600) {
+      cursor = -1; tap(start.x,start.y);
+    }
+  });
+  suggested = game.bestMove();
+  window.addEventListener('resize',layout);
+  canvas.addEventListener('keydown', e => {
+    if (!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Enter',' '].includes(e.key)) return;
+    e.preventDefault();
+    if (phase === 'burst') return;
+    const confirm = e.key === 'Enter' || e.key === ' ';
+    if (phase === 'result') {
+      if (!confirm) { cursor = cursor === 1 ? 0 : 1; return; }
+      const p = cursor === 0 ? replay : next;
+      cursor = -1; tap(p.x,p.y); return;
+    }
+    if (cursor < 0) cursor = suggested;
+    if (confirm) { const p = position(cursor); cursor = -1; tap(p.x,p.y); return; }
+    const dx = (e.key === 'ArrowRight') - (e.key === 'ArrowLeft');
+    const dy = (e.key === 'ArrowDown') - (e.key === 'ArrowUp');
+    cursor = (game.rowOf(cursor) + dy + 6) % 6 * 5 + (game.colOf(cursor) + dx + 5) % 5;
+  });
+  document.addEventListener('visibilitychange',() => resume(!document.hidden));
+  layout(); resume(true);
+})();
+
+</script>
+</body>
+</html>
