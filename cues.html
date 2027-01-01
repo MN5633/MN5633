@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cue Editor · MN5633</title>
+<meta name="description" content="Time captions against an original, synthesized storm. Edit the cues in a waveform view and download the matching WAV and SRT files.">
+<link rel="stylesheet" href="./lab.css">
+<style>
+#demo {
+  --mint:#85f6cc; --ink:#161a33; --hair:#d8dbe2;
+  --mono:ui-monospace,Consolas,monospace;
+  font-variant-numeric:tabular-nums;
+}
+#demo :is(button,input) {min-width:0;border:0;touch-action:manipulation}
+#demo button {display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:650;cursor:pointer;color:inherit;padding:0 15px;background:transparent;border-radius:9px;min-height:42px;transition:background .15s}
+#demo button svg {width:17px;height:17px;flex:none}
+#demo :is(input,button):focus-visible {outline:3px solid #477cf7;outline-offset:3px}
+#demo button:disabled {opacity:.48;cursor:default}
+#demo .transport, #demo .cue-foot, #demo .actions, #demo .scene {display:flex;align-items:center;gap:10px}
+#demo .scene {justify-content:space-between;margin:0 0 15px}
+#demo .scene strong {font-size:18px;letter-spacing:-.4px}
+#demo .scene small {font-size:13px;color:#646979;display:block;margin-top:3px}
+#demo #reset {border:1px solid var(--hair)}
+#demo #reset:hover,#demo #wav:hover {background:#f1f3f7}
+#demo .monitor {background:var(--ink);color:#fafcff;border-radius:14px;padding:18px 23px 20px}
+#demo .transport {gap:16px;margin-bottom:16px}
+#demo #play {padding:0;min-height:44px;width:44px;flex:none;background:var(--mint);color:var(--ink);border-radius:50%}
+#demo #play:hover {background:#beffe9}
+#demo #play svg {width:19px;height:19px}
+#demo #play:not(.pause) .bars,#demo #play.pause .triangle {display:none}
+#demo .clock {font:600 15px var(--mono);white-space:nowrap}
+#demo .clock span {font-weight:400;color:#a8b0c8;font-size:13px}
+#demo #caption {margin-left:auto;max-width:60%;font-size:16px;line-height:1.35;overflow-wrap:anywhere;text-align:right;max-height:44px;overflow:auto}
+#demo .tape {position:relative;isolation:isolate}
+#demo .marks {display:flex;font:12px var(--mono);color:#b4bbd3}
+#demo .marks span {flex:1 1 0;text-align:center}
+#demo .marks span:first-child,#demo .marks span:last-child {flex:.5 1 0;text-align:left}
+#demo .marks span:last-child {text-align:right}
+#demo .signal {position:relative;margin:6px 0 14px;height:108px;background:linear-gradient(90deg,#c6dbff18 1px,transparent 1px) left center/16.66667% 100%,linear-gradient(#ffffff13,#ffffff13) center/100% 1px no-repeat;border-right:1px solid #c6dbff18}
+#demo canvas {width:100%;height:100%;display:block}
+#demo #seek {appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;cursor:crosshair;touch-action:pan-y}
+#demo #seek::-webkit-slider-thumb {appearance:none;background:transparent;width:1px}
+#demo #seek::-moz-range-thumb {background:transparent;width:1px;border:0}
+#demo #seek::-moz-range-track {background:transparent}
+#demo #line {position:absolute;top:20px;bottom:-4px;left:0;pointer-events:none;z-index:3;width:2px;background:white;box-shadow:0 0 4px #19203699}
+#demo #line:before {content:"";position:absolute;left:-5px;top:-1px;border:6px solid transparent;border-top:8px solid white}
+#demo #clips {height:48px;position:relative}
+#demo .clip {position:absolute;min-width:0;color:var(--ink);background:var(--tone);height:100%;border-radius:6px;overflow:hidden;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;user-select:none;cursor:grab;touch-action:none}
+#demo .clip[aria-pressed="true"] {box-shadow:0 0 0 2px var(--ink),0 0 0 4px white;z-index:1}
+#demo .clip:focus-visible {outline:2px dashed white;outline-offset:6px}
+#demo .clip i {flex:0 0 min(24px,26%);height:100%;display:grid;place-items:center;cursor:ew-resize}
+#demo .clip i::before {content:"";background:currentColor;width:2px;height:17px;opacity:.56;border-radius:2px}
+#demo .clip b {flex:none}
+#demo #clips {container-type:inline-size}
+@container (max-width:460px) {
+  #demo .clip {container-type:inline-size}
+  @container (max-width:39px) {
+    #demo .clip b {display:none}
+  }
+}
+#demo .clip span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:7px;margin-right:auto}
+#demo .cue-hint {color:#575f72;font-size:14px;line-height:1.5;margin:15px 0 22px}
+#demo .fields {display:grid;grid-template-columns:minmax(0,1fr) 128px 128px;gap:14px}
+#demo .fields label {font-size:13px;display:block;font-weight:650;color:#363e50;min-width:0}
+#demo .fields input {width:100%;display:block;font-size:16px;font-weight:500;margin-top:7px;padding:0 12px;border:1px solid #cdd1db;background:white;color:#191b22;border-radius:8px;height:45px}
+#demo .fields input[aria-invalid=true] {border-color:#bf3727;box-shadow:0 0 0 1px #bf3727}
+#demo #cue-id {display:inline-block;background:var(--tone);color:var(--ink);border-radius:4px;font-size:12px;line-height:18px;padding:0 6px;margin-right:6px}
+#demo #notice {color:#a22920;font-size:14px;font-weight:550}
+#demo #notice:empty {display:none}
+#demo .cue-foot {border-top:1px solid #e5e7ed;margin-top:24px;padding-top:20px;justify-content:space-between}
+#demo .cue-foot small {font-size:13px;color:#5c6577}
+#demo #srt {background:var(--accent,#254ee8);color:#fff}
+#demo #srt:hover:not(:disabled) {background:#183bb5}
+#demo #wav {border:1px solid var(--hair)}
+@media(max-width:730px){
+  #demo .monitor {padding:15px 14px 18px}
+  #demo .cue-foot {flex-wrap:wrap;gap:14px}
+  #demo .fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #demo .fields label:first-child {grid-column:1/-1}
+  #demo .actions {width:100%;gap:8px}
+  #demo .actions button {flex:1;padding:0 6px;font-size:13px;gap:5px}
+  #demo .transport {display:grid;grid-template-columns:auto 1fr;gap:10px}
+  #demo #caption {grid-column:1/-1;text-align:left;font-size:15px;max-width:100%;width:100%;min-height:21px;overflow:auto;max-height:62px}
+  #demo .signal {height:90px}
+  #demo .clip span {display:none}
+  #demo .marks {font-size:10px}
+  #demo .scene strong {font-size:16px}
+  #demo .scene small {font-size:12px}
+  #demo #reset {padding:0 9px}
+  #demo .cue-hint {font-size:13px;margin-bottom:16px}
+}
+</style>
+</head>
+<body>
+<main id="demo">
+  <div class="scene">
+    <div><strong>Storm at dusk</strong><small>12 s · Synthetic audio</small></div>
+    <button id="reset" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Reset</button>
+  </div>
+  <div class="monitor">
+    <div class="transport">
+      <button type="button" id="play" aria-label="Play"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="triangle" d="M5 2 18 10 5 18Z"/><path class="bars" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+      <div class="clock"><output aria-live="off" id="now">00:00.000</output> <span>/ 00:12</span></div>
+      <div id="caption" aria-label="Caption at the playhead"></div>
+    </div>
+    <div class="tape">
+      <div aria-hidden="true" class="marks"><span>0s</span><span>2s</span><span>4s</span><span>6s</span><span>8s</span><span>10s</span><span>12s</span></div>
+      <div class="signal">
+        <canvas id="wave" aria-hidden="true"></canvas>
+        <input id="seek" type="range" min="0" max="12000" value="0" step="10" aria-label="Seek within audio">
+      </div>
+      <div id="clips" role="group" aria-label="Subtitle cues"></div>
+      <div id="line"></div>
+    </div>
+  </div>
+  <p class="cue-hint" id="hint">Tap the waveform to seek. Select a cue to edit its text, drag the middle to move it or pull either edge to trim.</p>
+  <div class="fields">
+    <label><span id="cue-id"></span>Caption<input type="text" id="caption-input" maxlength="90" aria-describedby="notice"></label>
+    <label>Start (s)<input type="number" id="start" min="0" max="12" step="0.01" inputmode="decimal" aria-describedby="notice"></label>
+    <label>End (s)<input type="number" id="end" min="0" max="12" step="0.01" inputmode="decimal" aria-describedby="notice"></label>
+  </div>
+  <p role="alert" id="notice"></p>
+  <div class="cue-foot">
+    <small>3 cues · All edits stay in this tab.</small>
+    <div class="actions">
+      <button type="button" id="wav" title="Download the sound effects"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M3 10v4m5-9v14m5-17v20m5-16v12m4-8v4"/></svg>Save WAV</button>
+      <button type="button" id="srt" title="Download the subtitles"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Export SRT</button>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const duration = 12000, hz = 24000;
+  const palette = ['#99d2ff', '#ccb6ff', '#8befcd'];
+  const initial = [
+    {start:0, end:3500, text:'[Wind rises]'},
+    {start:3880, end:7060, text:'[Thunder rolls]'},
+    {start:7580, end:12000, text:'[Rain on the roof]'}
+  ];
+  const two = n => String(n).padStart(2, '0');
+  const stamp = ms => '00:' + two(Math.floor(ms / 1000)) + '.' + String(ms % 1000).padStart(3, '0');
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const percent = ms => ms / duration * 100 + '%';
+  const copy = () => initial.map(c => ({...c}));
+  let cues = copy(), active = 0, position = 0, gesture = null;
+  // All three sound effects use independent envelopes over seeded noise.
+  // Playback, peak rendering and the WAV download share the same PCM.
+  function storm() {
+    let seed = 57, wind = 0, low = 0, mid = 0, drip = 0;
+    function noise() {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      return seed / 2147483648 - 1;
+    }
+    return Float32Array.from({length:hz * duration / 1000}, (_,i) => {
+      const t = i / hz, x = t - 3.88;
+      wind += (noise() - wind) * 0.105;
+      low += (noise() - low) * 0.036;
+      mid += (low - mid) * 0.09;
+      const gust = 0.10 + 0.60 * (0.5 - 0.5 * Math.cos(Math.min(t,3.5) * 2 * Math.PI / 3.5));
+      const rumble = x < 0 ? 0 : Math.exp(-x * 0.84) * (2.4 + Math.cos(x*9) + 0.65*Math.cos(x*21));
+      const stormNoise = x < 0 ? 0 : noise() * 0.30 * Math.exp(-x * 18);
+      if (noise() > 0.993) drip = 0.15 + 0.25 * noise();
+      drip *= 0.98;
+      const shower = clamp((t - 7.58) * 1.8,0,1) * (0.08 + Math.abs(drip));
+      const fade = clamp(Math.min(t*10,(12-t)*4),0,1);
+      return Math.tanh(wind*gust + mid*rumble + stormNoise + noise()*shower) * fade * 0.88;
+    });
+  }
+  const pcm = storm(), canvas = el('wave');
+  function draw() {
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(ratio,ratio);
+    ctx.fillStyle = '#85f6cc';
+    for (let x = 0; x < w; x += 3) {
+      let max = 0;
+      const stop = Math.min(pcm.length,Math.floor((x+3) * pcm.length / w));
+      for (let i = Math.floor(x * pcm.length / w); i < stop; i++) max = Math.max(max,Math.abs(pcm[i]));
+      const size = Math.max(2,Math.pow(max,0.82) * h);
+      ctx.fillRect(x,(h-size)/2,2,size);
+    }
+  }
+  new ResizeObserver(draw).observe(canvas);
+  const clips = cues.map((cue,index) => {
+    const node = document.createElement('div');
+    node.className = 'clip';
+    node.tabIndex = 0;
+    node.setAttribute('role','button');
+    node.style.setProperty('--tone',palette[index]);
+    node.innerHTML = '<i data-side="start"></i><b>' + two(index+1) + '</b><span></span><i data-side="end"></i>';
+    node.addEventListener('pointerdown', e => begin(e,index));
+    node.addEventListener('pointermove', move);
+    node.addEventListener('lostpointercapture', () => { gesture = null; });
+    node.addEventListener('click', e => { if (e.detail===0) select(index); });
+    node.addEventListener('keydown', e => {
+      if (e.key==='Enter' || e.key===' ') { e.preventDefault();select(index); }
+    });
+    el('clips').append(node);
+    return node;
+  });
+  function drawClips() {
+    cues.forEach((c,i) => {
+      const node = clips[i];
+      node.style.left = percent(c.start);
+      node.style.width = percent(c.end - c.start);
+      node.querySelector('span').textContent = c.text;
+      node.setAttribute('aria-label','Cue '+(i+1)+' '+c.text+', from '+c.start/1000+' to '+c.end/1000+' seconds');
+      node.setAttribute('aria-pressed',i===active);
+    });
+    el('cue-id').textContent = 'Cue '+two(active+1);
+    el('cue-id').style.setProperty('--tone',palette[active]);
+  }
+  function renderCursor(ms) {
+    position = Math.round(clamp(ms,0,duration));
+    el('now').textContent = stamp(position);
+    el('line').style.left = percent(position);
+    el('seek').value = position;
+    el('seek').setAttribute('aria-valuetext',(position/1000).toFixed(2)+' seconds');
+    const c = cues.find(c => c.start <= position && position < c.end);
+    el('caption').textContent = c ? c.text : '';
+  }
+
+  let audio, sample, source, origin, frame;
+  const play = el('play');
+  function stop() {
+    cancelAnimationFrame(frame);
+    if (source) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+      source = null;
+    }
+    play.classList.remove('pause');
+    play.setAttribute('aria-label','Play');
+  }
+  function tick() {
+    renderCursor(audio.currentTime*1000-origin);
+    frame = requestAnimationFrame(tick);
+  }
+  function startAt(ms) {
+    stop();
+    renderCursor(ms);
+    if (position === duration) return;
+    source = audio.createBufferSource();
+    source.buffer = sample;
+    source.connect(audio.destination);
+    origin = audio.currentTime * 1000 - position;
+    source.onended = () => { stop();renderCursor(duration); };
+    source.start(0,position/1000);
+    play.classList.add('pause');
+    play.setAttribute('aria-label','Pause');
+    tick();
+  }
+  play.onclick = async () => {
+    if (source) return stop();
+    try {
+      if (!audio) {
+        audio = new AudioContext();
+        sample = audio.createBuffer(1,pcm.length,hz);
+        sample.copyToChannel(pcm,0);
+      }
+      await audio.resume();
+      startAt(position >= duration ? 0 : position);
+    } catch {
+      stop();
+      el('notice').textContent = 'Playback is unavailable in this browser. Save the WAV to listen offline.';
+    }
+  };
+  el('seek').oninput = e => {
+    if (source) startAt(e.target.valueAsNumber);
+    else renderCursor(e.target.valueAsNumber);
+  };
+  const caption = el('caption-input'), start = el('start'), end = el('end');
+  const minLength = 900;
+  const limits = () => [cues[active-1]?.end ?? 0, cues[active+1]?.start ?? duration];
+  function status(message='',invalid=[]) {
+    el('notice').textContent = message;
+    el('srt').disabled = Boolean(message);
+    for (const field of [caption,start,end]) field.setAttribute('aria-invalid',invalid.includes(field));
+  }
+  function sync() {
+    const c = cues[active];
+    caption.value = c.text;
+    start.value = (c.start/1000).toFixed(2);
+    end.value = (c.end/1000).toFixed(2);
+    drawClips();
+    status();
+  }
+  function select(index) {
+    stop();
+    active = index;
+    sync();
+    renderCursor(cues[active].start);
+  }
+  function edit(e) {
+    const text = caption.value.trim();
+    const a = Math.round(start.valueAsNumber*1000), b = Math.round(end.valueAsNumber*1000);
+    const [low,high] = limits();
+    if (!text) return status('Enter a caption to export these cues.',[caption]);
+    const invalid = [start,end].filter(el => !Number.isFinite(el.valueAsNumber) || !el.validity.valid);
+    if (invalid.length) return status('Enter a time from 0 to 12 seconds with up to two decimal places.',invalid);
+    if (a < low) return status('Overlapping cues. Start at '+low/1000+' seconds or later.',[start]);
+    if (b > high) return status('Overlapping cues. End at '+high/1000+' seconds or earlier.',[end]);
+    if (b-a < minLength) return status('Each caption needs at least 0.90 seconds.',[start,end]);
+    status();
+    cues[active] = {start:a,end:b,text};
+    drawClips();
+    renderCursor(source || e.target===caption ? position : e.target===start ? a : b-1);
+  }
+  for (const field of [caption,start,end]) field.oninput = edit;
+  el('reset').onclick = () => { cues=copy();select(0); };
+  function begin(e,index) {
+    if (!e.isPrimary || e.button !== 0) return;
+    select(index);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture = {...cues[index],pointer:e.pointerId,x:e.clientX,width:el('clips').clientWidth,side:e.target.dataset.side};
+  }
+  function move(e) {
+    if (!gesture || gesture.pointer !== e.pointerId) return;
+    const [lo,hi] = limits(), c = cues[active], g = gesture;
+    const diff = Math.round((e.clientX-g.x)*duration/g.width/10)*10;
+    if (g.side === 'start') c.start = clamp(g.start+diff,lo,g.end-minLength);
+    else if (g.side === 'end') c.end = clamp(g.end+diff,g.start+minLength,hi);
+    else {
+      const shift = clamp(diff,lo-g.start,hi-g.end);
+      c.start = g.start + shift;
+      c.end = g.end + shift;
+    }
+    sync();
+    renderCursor(g.side === 'end' ? c.end-1 : c.start);
+  }
+  function save(blob,name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href),10000);
+  }
+  el('srt').onclick = () => {
+    const code = ms => '00:' + stamp(ms).replace('.',',');
+    const srt = cues.map((c,i) => [i+1,code(c.start)+' --> '+code(c.end),c.text,''].join('\r\n')).join('\r\n');
+    save(new Blob([srt],{type:'application/x-subrip;charset=utf-8'}),'storm-at-dusk.srt');
+  };
+  el('wav').onclick = () => {
+    const data = new DataView(new ArrayBuffer(44+pcm.length*2));
+    const write = (i,word) => [...word].forEach((char,j) => data.setUint8(i+j,char.charCodeAt(0)));
+    write(0,'RIFF');
+    data.setUint32(4,data.byteLength-8,true);
+    write(8,'WAVEfmt ');
+    data.setUint32(16,16,true);
+    data.setUint16(20,1,true);
+    data.setUint16(22,1,true);
+    data.setUint32(24,hz,true);
+    data.setUint32(28,hz*2,true);
+    data.setUint16(32,2,true);
+    data.setUint16(34,16,true);
+    write(36,'data');
+    data.setUint32(40,pcm.length*2,true);
+    pcm.forEach((v,i) => data.setInt16(44+2*i,Math.round(v*32767),true));
+    save(new Blob([data],{type:'audio/wav'}),'storm-at-dusk.wav');
+  };
+  select(0);
+})();
+</script>
+<script src="./lab.js"></script>
+</body>
+</html>

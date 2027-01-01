@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Node Canvas · MN5633</title>
+<meta name="description" content="Move nodes, toggle connections and fine-tune an illustrated landscape. Export the result as a self-contained SVG.">
+<link rel="stylesheet" href="./lab.css">
+<style>
+#demo {--line:#d6dee8;--ink:#162338;--sub:#526075;color:var(--ink);container-type:inline-size}
+#demo svg{display:block}
+#demo .ico{width:17px;height:17px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;flex:none}
+#demo button {border:1px solid var(--line);background:white;font-weight:600;color:inherit;cursor:pointer;border-radius:8px;padding:0 12px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:14px;line-height:1.1;white-space:nowrap;touch-action:manipulation}
+#demo button:hover{border-color:#8494ad;background:#f4f7fc}
+#demo :focus-visible {outline:3px solid #305ff2;outline-offset:3px}
+#demo button.primary{background:var(--accent,#254ee8);color:#fff;border-color:transparent}
+#demo button.primary:hover {background:#1b38b8}
+#demo .actions,#demo .actions>div,#demo .status,#demo .result-meta,#demo .slider label,#demo .zoom,#demo .node-title {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#demo .actions{gap:12px 8px;margin-bottom:16px;flex-wrap:wrap}
+#demo .actions strong{font-size:18px;letter-spacing:-.4px}
+#demo .board{position:relative;isolation:isolate;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:#eff3f9 radial-gradient(#bdcadc .85px,transparent 1px) 0 0 / 17px 17px;height:490px;cursor:grab;touch-action:none;user-select:none}
+#demo .world{position:absolute;inset:0;transform-origin:0 0}
+#demo #wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#demo .node{position:absolute;left:0;top:0;width:clamp(230px,29%,265px);background:#fff;border:1px solid #cad5e3;border-radius:14px;box-shadow:0 7px 15px #3247680d,0 2px 4px #3247680a;cursor:default;--wire:#6d54da}
+#demo #colors{--wire:#c35923}
+#demo .node-title{padding:13px 15px 12px;cursor:grab;justify-content:flex-start;border-bottom:1px solid #eaf0f6;font-size:15px;line-height:1.4;font-weight:700;letter-spacing:-.18px;border-radius:13px 13px 0 0}
+#demo .node-title>.ico:first-child{color:var(--wire);height:19px;width:19px}
+#demo .grip{margin-left:auto;color:#94a1b5}
+#demo .panning,#demo .moving .node-title{cursor:grabbing}
+#demo .moving{box-shadow:0 11px 32px #2b40572b;border-color:#91a6bf}
+#demo .slider{margin:13px 17px}
+#demo .slider label{font-size:13px;font-weight:550;line-height:1.3}
+#demo .slider output,#demo .result-meta,#demo #percent{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--sub);letter-spacing:-.3px}
+#demo input[type=range]{appearance:none;display:block;width:100%;height:22px;margin:2px 0 0;background:transparent;cursor:pointer;touch-action:none}
+#demo input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:10px;background:linear-gradient(90deg,var(--wire) var(--pct),#e6ebf2 var(--pct))}
+#demo input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--wire);margin-top:-5px;box-shadow:0 1px 4px #38426233}
+#demo input[type=range]::-moz-range-track{height:5px;border-radius:10px;background:#e6ebf2}
+#demo input[type=range]::-moz-range-progress{background:var(--wire);height:5px}
+#demo input[type=range]::-moz-range-thumb{background:#fff;border:3px solid var(--wire);border-radius:50%}
+#demo .swatches{padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#demo .swatches button{border:1px solid transparent;flex-direction:column;padding:5px 4px 7px;font-size:12px;gap:7px;line-height:1.3;min-width:0}
+#demo .swatches button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 .5px var(--ink)}
+#demo .sample{width:100%;height:29px;display:flex;border-radius:5px;overflow:hidden}
+#demo .sample i{flex:1}
+#demo .port{position:absolute;z-index:2;right:-16px;top:50%;transform:translateY(-50%);min-height:32px;height:32px;width:32px;border:0;border-radius:100%;padding:0;background:transparent}
+#demo .port::before{content:"";width:14px;height:14px;border:3px solid white;box-sizing:border-box;border-radius:50%;background:var(--wire);box-shadow:0 0 0 1.7px var(--wire)}
+#demo .port[aria-pressed=false]::before{background:#fff}
+#demo .port:hover::before{transform:scale(1.17)}
+#demo .node[data-disabled=true] .node-title::after{content:'Off';order:1;letter-spacing:0;background:#edf0f5;color:#475569;font-size:12px;border-radius:4px;padding:1px 6px}
+#demo #result {width:clamp(306px,42%,405px);--wire:#257564}
+#demo #art{border-radius:8px;margin:12px 12px 0;overflow:hidden;aspect-ratio:4 / 3}
+#demo #art svg{width:100%;height:100%}
+#demo .result-meta{padding:9px 12px}
+#demo #shuffle{border:0;min-height:34px;gap:6px;font:600 13px/1 'Instrument Sans',sans-serif;padding:0 6px;color:var(--ink)}
+#demo #result .port{left:-16px;top:39%;--wire:#6d54da}
+#demo #result .port:last-child{top:61%;--wire:#c35923}
+#demo .zoom{position:absolute;left:13px;bottom:13px;padding:2px;gap:1px;z-index:2;border-radius:9px;border:1px solid var(--line);background:white;box-shadow:0 3px 6px #22314a0a;cursor:default}
+#demo .zoom button{padding:0 8px;border:none;min-height:32px}
+#demo #percent{width:45px;text-align:center}
+#demo #fit{border-left:1px solid #e2e7ef;border-radius:0 6px 6px 0;padding-left:11px}
+#demo .status{padding-top:14px;color:var(--sub);font-size:14px;line-height:1.45;align-items:baseline}
+#demo #links{color:var(--ink);font-weight:600;white-space:nowrap}
+@container (max-width:649px){
+ #demo .board{touch-action:pan-y;--compact:1}
+ #demo .node-title{touch-action:none}
+ #demo .node,#demo #result{width:min(calc(100% - 64px),382px)}
+ #demo #result .port{left:auto;right:-16px;top:48%}
+ #demo #result .port:last-child{top:24%}
+ #demo .status{display:block}
+ #demo #links{display:block;margin-top:8px}
+ #demo .slider{margin:9px 15px}
+ #demo .node-title{padding:10px 13px}
+ #demo .swatches{padding:9px}
+ #demo .actions strong{font-size:16px}
+ #demo .actions button{padding:0 9px}
+}
+@container (max-width:404px){
+ #demo .actions>div{width:100%}
+ #demo .actions button{flex:1}
+ #demo .actions strong{display:none}
+ #demo .node,#demo #result{width:calc(100% - 52px)}
+ #demo .swatches{gap:2px;padding:7px}
+ #demo .swatches button{font-size:11px}
+ #demo .result-meta{font-size:11px;padding:6px 9px}
+}
+</style>
+</head>
+<body>
+<main id="demo">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="ic-range" viewBox="0 0 24 24"><path d="m2 20 8-15 4 8 3-5 6 12H2Zm5-9 3 2 3-2"/></symbol>
+<symbol id="ic-palette" viewBox="0 0 24 24"><path d="M4 3h6v15a3 3 0 0 1-6 0zM10 11l6-6 4 4-10 11M14 15h7v6H7M7 17v1"/></symbol>
+<symbol id="ic-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.4"/><path d="m5 20 10-10 6 6"/></symbol>
+<symbol id="ic-grip" viewBox="0 0 24 24"><path stroke-width="3.2" d="M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1"/></symbol>
+</defs></svg>
+<div class="actions">
+<strong>Landscape generator</strong>
+<div><button id="reset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset</button>
+<button id="save" class="primary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Save SVG</button></div>
+</div>
+<div id="board" class="board" role="group" aria-label="Editable landscape graph">
+<div class="world" id="world">
+<svg id="wires" fill="none" stroke-width="2.4" aria-hidden="true"><path stroke="#6d54da"/><path stroke="#c35923"/></svg>
+<div class="node" id="terrain">
+<div class="node-title" tabindex="0" aria-label="Terrain node. Move with arrow keys."><svg class="ico" aria-hidden="true"><use href="#ic-range"/></svg>Terrain<svg class="ico grip" aria-hidden="true"><use href="#ic-grip"/></svg></div>
+<div class="slider"><label for="height">Elevation <output id="heightValue" for="height"></output></label><input type="range" min="0" max="100" value="68" id="height"></div>
+<div class="slider"><label for="layers">Layers <output id="layersValue" for="layers"></output></label><input type="range" min="2" max="12" value="8" id="layers"></div>
+<button class="port" data-link="0" aria-label="Terrain connection" aria-pressed="true" title="Toggle terrain"></button>
+</div>
+<div class="node" id="colors">
+<div class="node-title" tabindex="0" aria-label="Palette node. Move with arrow keys."><svg class="ico" aria-hidden="true"><use href="#ic-palette"/></svg>Palette<svg class="ico grip" aria-hidden="true"><use href="#ic-grip"/></svg></div>
+<div class="swatches" id="swatches" role="group" aria-label="Choose a palette"></div>
+<button class="port" data-link="1" aria-label="Palette connection" aria-pressed="true" title="Toggle palette"></button>
+</div>
+<div class="node" id="result">
+<div class="node-title" tabindex="0" aria-label="Output node. Move with arrow keys."><svg class="ico" aria-hidden="true"><use href="#ic-image"/></svg>Output<svg class="ico grip" aria-hidden="true"><use href="#ic-grip"/></svg></div>
+<div id="art" role="img"></div>
+<div class="result-meta"><span>720 × 540</span><button id="shuffle" title="Change the ridge pattern"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c1 0 2.5-1 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>New scene</button></div>
+<button class="port" data-link="0" aria-label="Terrain input" aria-pressed="true" title="Toggle terrain"></button>
+<button class="port" data-link="1" aria-label="Palette input" aria-pressed="true" title="Toggle palette"></button>
+</div>
+</div>
+<div class="zoom"><button id="minus" aria-label="Zoom out"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><span id="percent">100%</span><button id="plus" aria-label="Zoom in"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button id="fit" title="Fit nodes" aria-label="Fit nodes"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button><button id="arrange" aria-label="Arrange nodes" title="Arrange nodes"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1"/><rect x="3" y="14" width="6" height="6" rx="1"/><rect x="14" y="7" width="7" height="10" rx="1"/></svg></button></div>
+</div>
+<div class="status"><span>Drag a title or use the arrow keys to move a node. Tap a colored port to switch a link on or off.</span><span id="links" role="status"></span></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const nodes = ['terrain','colors','result'].map(el);
+  const [terrain, colors, result] = nodes;
+  const board = el('board'), world = el('world'), art = el('art');
+  const ports = [...board.querySelectorAll('.port')];
+  const wirePaths = [...el('wires').children];
+  const themes = [
+    ['Dusk','#8175dc','#ffa48c','#fff2af','#e47483','#70428f','#171443'],
+    ['Fjord','#47aaba','#f8e4ba','#fff6cc','#65c3b6','#167482','#092945'],
+    ['Ember','#ec6855','#ffd292','#ffeabb','#ff9648','#bc3640','#401631'],
+    ['Grayscale','#949caa','#ecedef','#fefefe','#c2c6cd','#78808b','#1f2532']
+  ];
+  const enabled = [true,true];
+  let theme = 0, seed = 1;
+  const samples = themes.slice(0,3).map(([name,a,b,c,d,e,f],index) => {
+    const button = document.createElement('button');
+    button.innerHTML = '<span aria-hidden="true" class="sample">' + [b,d,e,f].map(tone => '<i style="background:'+tone+'"></i>').join('') + '</span>' + name;
+    button.onclick = () => {theme=index;enabled[1]=true;render()};
+    el('swatches').append(button);
+    return button;
+  });
+
+  // Each ridge has a seeded series of overlapping frequencies. Neither dragging
+  // nor toggling the color input changes the positions of the peaks.
+  function paint() {
+    const [name,sky,haze,sun,far,middle,near] = themes[enabled[1]?theme:3];
+    const count = enabled[0] ? +el('layers').value : 0;
+    const height = +el('height').value/100;
+    function blend(a,b,f) {
+      const component = (v,i) => parseInt(v.slice(i,i+2),16);
+      return 'rgb('+[1,3,5].map(i=>Math.round(component(a,i)*(1-f)+component(b,i)*f)).join(',')+')';
+    }
+    const xSun = 390+76*Math.sin(seed*1.7);
+    let body = '<defs><linearGradient id="sky" x2="0%" y2="100%"><stop stop-color="'+sky+'"/><stop offset=".55" stop-color="'+haze+'"/><stop offset="1" stop-color="'+sun+'"/></linearGradient></defs><path fill="url(#sky)" d="M0 0H720V540H0Z"/>';
+    body += '<circle cx="'+xSun.toFixed(0)+'" cy="182" r="88" fill="'+sun+'"/>';
+    for(let j=0;j<14;j++){
+      const x=(j*157+seed*80)%800-115, y=54+(j*41+71*seed)%220;
+      body+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+(22+(j*43)%91)+'" ry="1.8" fill="'+sun+'" opacity=".34"/>';
+    }
+    for(let row=0;row<count;row++){
+      const t=row/(count-1), p=seed*4.763+row*6.90;
+      const tone=t<.5?blend(far,middle,t*2):blend(middle,near,t*2-1);
+      let d='M-2 544';
+      for(let x=-2;x<=722;x+=4){
+        const v=x/720;
+        const ridge=83*Math.sin(7*v+p)+36*Math.cos(14*v+p*7.1)+16*Math.sin(37*v+p*6)+6*Math.sin(102*v+p*5)+2.5*Math.cos(236*v+p);
+        const y=268+t*212-height*(1-t*.51)*(ridge+60*(1-t));
+        d+='L'+x+' '+y.toFixed(1);
+      }
+      body+='<path fill="'+tone+'" d="'+d+'V544Z"/>';
+    }
+    art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540" viewBox="0 0 720 540"><title>'+name+' landscape</title>'+body+'</svg>';
+    art.setAttribute('aria-label',name+' sky with sun and '+count+' ridges');
+  }
+  function render() {
+    for (const key of ['height','layers']) {
+      const range=el(key);
+      range.style.setProperty('--pct', (range.value-range.min)/(range.max-range.min)*100+'%');
+      el(key+'Value').value=range.value+(key==='height'?'%':'');
+    }
+    enabled.forEach((on,i)=>{
+      nodes[i].dataset.disabled=String(!on);
+      wirePaths[i].style.display=on?'':'none';
+    });
+    ports.forEach(port=>port.setAttribute('aria-pressed',enabled[+port.dataset.link]));
+    samples.forEach((button,i)=>button.setAttribute('aria-pressed',i===theme&&enabled[1]));
+    const active = enabled.filter(Boolean).length;
+    el('links').textContent=active+' active link'+(active===1?'':'s');
+    paint();
+  }
+  ['height','layers'].forEach(id=>el(id).oninput=()=>{enabled[0]=true;render()});
+  ports.forEach(button=>button.onclick=()=>{const i=+button.dataset.link;enabled[i]=!enabled[i];render()});
+  el('shuffle').onclick=()=>{seed++;paint()};
+  el('save').onclick=()=>{
+    const file = new Blob([new XMLSerializer().serializeToString(art.firstElementChild)],{type:'image/svg+xml'});
+    const href=URL.createObjectURL(file), link=document.createElement('a');
+    link.href=href;link.download='landscape-'+seed+'.svg';link.click();
+    setTimeout(()=>URL.revokeObjectURL(href),5000);
+  };
+
+  // Keep model coordinates independent of viewport translation and scale.
+  let zoom=1, panX=0, panY=0, compact=false, topZ=1;
+  const xy = nodes.map(()=>({x:0,y:0}));
+  function view(){
+    world.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
+    board.style.backgroundPosition=panX+'px '+panY+'px';
+    board.style.backgroundSize=(17*zoom)+'px '+(17*zoom)+'px';
+    el('percent').textContent=Math.round(zoom*100)+'%';
+  }
+  function draw(){
+    nodes.forEach((n,i)=>{ n.style.transform='translate('+xy[i].x+'px,'+xy[i].y+'px)' });
+    wirePaths.forEach((path,i)=>{
+      const x=xy[i].x+nodes[i].offsetWidth, y=xy[i].y+nodes[i].offsetHeight*.5;
+      const endX=xy[2].x+(compact?result.offsetWidth:0), endY=xy[2].y+result.offsetHeight*(compact?[.48,.24]:[.39,.61])[i];
+      const dx=compact?(39-21*i):Math.max(Math.abs(endX-x)*.5,38);
+      path.setAttribute('d','M'+x+','+y+' C'+(x+dx)+','+y+' '+(endX+(compact?dx:-dx))+','+endY+' '+endX+','+endY);
+    });
+  }
+  function arrange(){
+    const w=board.clientWidth, h=terrain.offsetHeight, c=colors.offsetHeight, r=result.offsetHeight;
+    compact = getComputedStyle(board).getPropertyValue('--compact') === '1';
+    const tall=h+18+c;
+    const height=compact?tall+18+r+40:Math.max(tall,r)+62;
+    board.style.height=(height+52)+'px';
+    const gap=compact?Math.max(10,(w-terrain.offsetWidth)/2-10):Math.min(w*.12,(w-terrain.offsetWidth-result.offsetWidth)*.28);
+    xy[0]={x:gap,y:compact?19:(height-tall)/2};
+    xy[1]={x:gap,y:xy[0].y+h+18};
+    xy[2]={x:compact?gap:w-result.offsetWidth-gap,y:compact?19+tall+18:(height-r)/2};
+    zoom=1;panX=panY=0;
+    view();draw();
+  }
+  el('arrange').onclick=arrange;
+  el('fit').onclick=()=>{
+    const left=Math.min(...xy.map(pt=>pt.x))-16, top=Math.min(...xy.map(pt=>pt.y))-18;
+    const right=Math.max(...xy.map((pt,i)=>pt.x+nodes[i].offsetWidth))+(compact?36:16);
+    const bottom=Math.max(...xy.map((pt,i)=>pt.y+nodes[i].offsetHeight))+18;
+    zoom=Math.min(1,board.clientWidth/(right-left),(board.clientHeight-57)/(bottom-top));
+    panX=(board.clientWidth-zoom*(left+right))/2;panY=(board.clientHeight-57-zoom*(top+bottom))/2;
+    view();
+  };
+  function scale(ratio){
+    const next=Math.max(.4,Math.min(2.2,zoom*ratio)),x=board.clientWidth/2,y=board.clientHeight/2;
+    panX=x-(x-panX)*next/zoom;panY=y-(y-panY)*next/zoom;
+    zoom=next;view();
+  }
+  el('minus').onclick=()=>scale(.8);
+  el('plus').onclick=()=>scale(1.25);
+  el('reset').onclick=()=>{
+    enabled.fill(true);seed=1;theme=0;
+    el('layers').value=8;el('height').value=68;
+    render();arrange();
+  };
+  let drag=null;
+  board.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary||e.button!==0||e.target.closest('button,input,.zoom'))return;
+    const card=e.target.closest('.node');
+    if(card&&!e.target.closest('.node-title'))return;
+    const i=nodes.indexOf(card);
+    if(card){
+      card.style.zIndex=++topZ;card.classList.add('moving');
+    }else board.classList.add('panning');
+    drag={i,id:e.pointerId,sx:e.clientX,sy:e.clientY,x:card?xy[i].x:panX,y:card?xy[i].y:panY};
+    board.setPointerCapture(e.pointerId);
+  });
+  board.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const {i,x,y,sx,sy}=drag;
+    if(i===-1){panX=x+e.clientX-sx;panY=y+e.clientY-sy;view()}
+    else {xy[i]={x:x+(e.clientX-sx)/zoom,y:y+(e.clientY-sy)/zoom};draw()}
+  });
+  board.addEventListener('lostpointercapture',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    board.classList.remove('panning');
+    nodes[drag.i]?.classList.remove('moving');drag=null;
+  });
+  nodes.forEach((node,i)=>node.querySelector('.node-title').addEventListener('keydown',e=>{
+    const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!d)return;
+    e.preventDefault();node.style.zIndex=++topZ;
+    xy[i].x+=d[0]*10;xy[i].y+=d[1]*10;draw();
+  }));
+  render();arrange();
+  let lastWidth=board.clientWidth;
+  new ResizeObserver(()=>{if(board.clientWidth!==lastWidth){lastWidth=board.clientWidth;arrange()}}).observe(board);
+  document.fonts.ready.then(arrange);
+})();
+</script>
+<script src="./lab.js"></script>
+</body>
+</html>
